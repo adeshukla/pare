@@ -96,6 +96,7 @@ test('a whole site scales an image down to the size it is shown at', async ({ pa
 test('one size, cropped to fill, in a single format', async ({ page }) => {
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/photo.jpg');
+  await page.getByText('More options', { exact: true }).click();
   await page.getByRole('radio', { name: 'One size' }).check();
   await page.getByRole('spinbutton', { name: 'Width' }).fill('300');
   await page.getByRole('spinbutton', { name: 'Height' }).fill('300');

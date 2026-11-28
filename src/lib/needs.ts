@@ -1,5 +1,5 @@
 import type { Settings } from './optimize';
-import type { OutputFormat } from './settings';
+import { sameFormatOf, type OutputFormat } from './settings';
 import type { Asset } from './types';
 
 /**
@@ -16,9 +16,12 @@ export function needsFor(asset: Asset, settings: Settings, format?: OutputFormat
   const transport = text.brotli ? ['brotli'] : [];
   switch (asset.kind) {
     case 'image': {
-      const formats = format
-        ? [format]
-        : (['avif', 'webp', 'fallback'] as const).filter((f) => settings.image.formats[f]);
+      const formats =
+        settings.image.output === 'same'
+          ? [sameFormatOf(asset.mime)]
+          : format
+            ? [format]
+            : (['avif', 'webp', 'fallback'] as const).filter((f) => settings.image.formats[f]);
       return [
         ...(asset.mime === 'image/heic' ? ['heic'] : []),
         'resize',

@@ -1350,3 +1350,59 @@ browser build; either can replace this later behind the same field.
 **Cost.** One extra native decode and one SSIM pass per variant (tens of ms at
 2400 px). In Match mode, about eight preview-size encodes per lossy format per
 image before the real ones.
+
+## ADR-050 — The default output is the same format at the same size
+
+**Status:** accepted. Changes the home page's default; ADR-004's snippets stay
+one click away.
+
+**Problem.** Dropping one photo on the home page gave AVIF, WebP and the
+original format at up to five widths: fifteen files, a zip mostly nobody uses,
+and a `<picture>` snippet. That is the right output for a developer placing an
+image in a page and a confusing one for everyone else, who expected their file
+back, smaller.
+
+**Decision.** A new output, **Same format** (`output: 'same'`), is the default:
+
+- One file per image, at its own size, under its own name. Nothing is resized.
+- JPEG stays JPEG (MozJPEG), WebP stays WebP, AVIF stays AVIF, PNG stays PNG
+  (lossless, OxiPNG). Only formats browsers cannot show change, and only their
+  extension: HEIC and TIFF become JPEG, BMP becomes PNG, and a still GIF becomes
+  PNG since Pare has no GIF encoder. Each change is a sentence on the file.
+- If compressing again makes the file bigger, the original is kept (metadata
+  removed when asked) and the row says so (Law 5).
+- Every file carries its similarity score (ADR-049); "Match a score" applies.
+- The responsive set, one size, size limit and icons are unchanged, one click
+  away in the same picker. Placeholder and lazy-loading switches, which only
+  matter to markup, are hidden in this mode.
+
+The home page's saved settings moved to a new key, `pare:settings:v2`: every
+earlier visit stored the old default, which would otherwise have stuck. Task
+pages keep their keys and their own presets. A HEIC-only drop still starts as
+the HEIC-to-JPG page does (ADR-048).
+
+## ADR-051 — A short panel with a max width, and files that show their work
+
+**Status:** accepted. Builds on ADR-050.
+
+**Problem.** Even with one file per image, the image panel showed every
+choice Pare has: three format switches, three sliders, five outputs, markup
+switches. Most people need two answers - how small, and how big at most - and
+phone photos (4000 px and up) are far larger than any screen shows.
+
+**Decision.** In the same-format output the panel shows only **Quality**
+(Smallest, Balanced, Crisp, Match a score) and **Max width** (Original, 2560,
+1920, 1280, 800; default **1920**). Everything else - the other outputs, the
+per-format sliders, metadata - is folded under **More options**. Chosen from
+three directions shown as a working demo (short sidebar, one sentence, results
+first); the short sidebar won as the smallest step from what works today.
+
+Max width scales an image down to that width keeping its shape, never up. The
+row says so ("4032×3024 → 1920×1440") and the file keeps its name. A scaled
+picture is never swapped back for the original, even if the original is
+smaller in bytes, because it is a different size.
+
+While a file is worked on, a beam sweeps its thumbnail; when it is done its new
+size counts down from the old one and a bar shrinks to the share that is left.
+All of it stops under `prefers-reduced-motion`, and the final figures are in the
+page from the first frame for screen readers and tests.

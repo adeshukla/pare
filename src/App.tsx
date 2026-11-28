@@ -58,7 +58,9 @@ export default function App() {
   const [rows, setRows] = useState<Row[]>([]);
   const [settings, setSettings] = usePersistent<Settings>(
     // Each task page remembers its own choices, so one never overrides another.
-    TASK ? 'pare:settings:' + TASK.slug : 'pare:settings',
+    // The home page's key moved when its default became "same format" (ADR-050):
+    // every earlier visit stored the old default, which would otherwise stick.
+    TASK ? 'pare:settings:' + TASK.slug : 'pare:settings:v2',
     INITIAL,
   );
   const [folderSettings, setFolderSettings] = usePersistent<FolderSettings>(
@@ -67,10 +69,10 @@ export default function App() {
   );
   const [heicDrop, setHeicDrop] = useState(false);
   // What actually runs: a HEIC-only drop starts from the HEIC-to-JPG settings
-  // unless the visitor has already moved off the default responsive set.
+  // unless the visitor has already moved off the default output.
   const effective = useMemo<Settings>(() => {
     const heic = TASKS.find((x) => x.slug === 'heic-to-jpg');
-    return heicDrop && heic && settings.image.output === 'responsive'
+    return heicDrop && heic && settings.image.output === DEFAULTS.output
       ? { ...settings, image: { ...settings.image, ...heic.image } }
       : settings;
   }, [heicDrop, settings]);

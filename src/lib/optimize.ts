@@ -109,7 +109,8 @@ export function measure(row: Row): { before: number; after?: number; detail: str
   const image = row.outcome;
   if (image) {
     const served = image.skipped ? undefined : servedVariant(image);
-    const size = image.naturalWidth > 0 ? image.naturalWidth + '×' + image.naturalHeight : '';
+    const from = image.scaledFrom ? image.scaledFrom.width + '×' + image.scaledFrom.height + ' → ' : '';
+    const size = image.naturalWidth > 0 ? from + image.naturalWidth + '×' + image.naturalHeight : '';
     return {
       before: image.bytesBefore,
       after: image.skipped ? image.bytesBefore : served?.bytes.byteLength,
@@ -351,6 +352,8 @@ export async function optimizeAssets(
     asset.kind === 'image' &&
     split &&
     settings.image.output !== 'icons' &&
+    // One file per image: nothing to share across workers (ADR-050).
+    settings.image.output !== 'same' &&
     !(asset.mime === 'image/gif' && isAnimatedGif(asset.bytes));
   // One icon set per run: its files have fixed names, and a second would overwrite the first.
   const iconSource = settings.image.output === 'icons' ? assets.find((a) => a.kind === 'image') : undefined;

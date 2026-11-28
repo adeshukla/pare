@@ -23,6 +23,30 @@ async function choose(page: import('@playwright/test').Page, ...names: string[])
   await expect(page.getByRole('button', { name: /^Optimize/ })).toBeVisible();
 }
 
+/** The several-formats, several-widths output, for a developer placing images (no longer the default, ADR-050). */
+async function responsive(page: import('@playwright/test').Page) {
+  await page.getByText('More options', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Responsive set' }).check();
+}
+
+test('by default each image comes back in its own format, under its own name', async ({ page }) => {
+  await choose(page, 'photo.jpg', 'flat.png');
+  // The short same-format panel (ADR-051): Max width shows, the output picker is folded away.
+  await expect(page.getByRole('radio', { name: '1920', exact: true })).toBeChecked();
+  await expect(page.getByText('More options', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Optimize/ }).click();
+  await expect(page.getByLabel('Savings')).toBeVisible();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download zip' }).click(),
+  ]);
+  const zip = unzipSync(new Uint8Array(readFileSync(await download.path())));
+  const images = Object.keys(zip).filter((n) => n !== 'snippets.html').sort();
+  expect(images).toEqual(['flat.png', 'photo.jpg']);
+  expect(zip['photo.jpg']!.byteLength).toBeLessThan(readFileSync(`${FIXTURES}/photo.jpg`).byteLength);
+});
+
 test('optimizes a photo and reports an honest saving', async ({ page }) => {
   await choose(page, 'photo.jpg');
 
@@ -41,8 +65,22 @@ test('optimizes a photo and reports an honest saving', async ({ page }) => {
   expect(percent).toBeLessThan(100);
 });
 
+test('max width scales a bigger image down, keeping its shape and its name', async ({ page }) => {
+  await choose(page, 'photo.jpg'); // 1200×800
+  await page.getByRole('radio', { name: '800', exact: true }).check();
+  await page.getByRole('button', { name: /^Optimize/ }).click();
+  await expect(page.getByLabel('Savings')).toBeVisible();
+  await expect(page.getByText('1200×800 → 800×533')).toBeVisible();
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /^Save photo/ }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe('photo.jpg');
+});
+
 test('produces paste-ready markup with the formats it actually emitted', async ({ page }) => {
   await choose(page, 'photo.jpg');
+  await responsive(page);
   await page.getByRole('button', { name: /^Optimize/ }).click();
   await expect(page.getByLabel('Savings')).toBeVisible();
 
@@ -62,6 +100,7 @@ test('produces paste-ready markup with the formats it actually emitted', async (
 
 test('turning a format off removes it from the output and the markup', async ({ page }) => {
   await choose(page, 'photo.jpg');
+  await responsive(page);
 
   await page.getByRole('checkbox', { name: 'AVIF' }).uncheck();
   await page.getByRole('button', { name: /^Optimize/ }).click();
@@ -77,6 +116,7 @@ test('a damaged file is skipped with a plain-language reason, and the run contin
   page,
 }) => {
   await choose(page, 'photo.jpg', 'broken.jpg');
+  await responsive(page);
 
   await page.getByRole('button', { name: /^Optimize 2 files$/ }).click();
   await expect(page.getByLabel('Savings')).toBeVisible();
@@ -90,6 +130,7 @@ test('a damaged file is skipped with a plain-language reason, and the run contin
 
 test('the download is a zip holding every variant plus the snippets', async ({ page }) => {
   await choose(page, 'photo.jpg', 'flat.png');
+  await responsive(page);
   await page.getByRole('button', { name: /^Optimize/ }).click();
   await expect(page.getByLabel('Savings')).toBeVisible();
 
@@ -120,6 +161,7 @@ test('copies the snippet to the clipboard', async ({ page, context, browserName 
   test.skip(browserName !== 'chromium', 'clipboard permissions are Chromium-only in Playwright');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await choose(page, 'photo.jpg');
+  await responsive(page);
   await page.getByRole('button', { name: /^Optimize/ }).click();
   await expect(page.getByLabel('Savings')).toBeVisible();
 
@@ -260,6 +302,7 @@ test('shows only the controls that apply to what was dropped', async ({ page }) 
 
 test('handles images, a font and code in one run', async ({ page }) => {
   await choose(page, 'photo.jpg', 'fonts/plex-mono.woff2', 'text/site.css', 'text/logo.svg');
+  await responsive(page);
   await page.getByRole('button', { name: /^Optimize 4 files$/ }).click();
 
   const savings = page.getByLabel('Savings');

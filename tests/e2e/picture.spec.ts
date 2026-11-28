@@ -166,6 +166,10 @@ test('each quality slider shows what it costs before anything runs', async ({ pa
   await p.goto('/');
   await p.locator('input[type=file]').setInputFiles('tests/fixtures/photo.jpg');
   const images = p.getByRole('region', { name: 'Images' });
+  // Same format (the default) prices the one format the photo stays in.
+  await expect(images.getByText(/≈ [\d.]+ KB at 800px/)).toHaveCount(1, { timeout: 120_000 });
+  await p.getByText('More options', { exact: true }).click();
+  await p.getByRole('radio', { name: 'Responsive set' }).check();
   await expect(images.getByText(/≈ [\d.]+ KB at 800px/)).toHaveCount(3, { timeout: 120_000 });
 
   const before = await images.getByText(/≈ .* at 800px/).first().textContent();

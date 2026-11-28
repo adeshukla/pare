@@ -131,6 +131,8 @@ export type ImageOutcome = {
   naturalWidth: number;
   naturalHeight: number;
   variants: Variant[];
+  /** The source's own size, when the output was scaled down from it (ADR-051). */
+  scaledFrom?: { width: number; height: number };
   /** ThumbHash data URI, when enabled and the image decoded. */
   placeholder?: string;
   /** Bytes saved on the passthrough copy by dropping EXIF and friends. */

@@ -34,6 +34,18 @@ export function variantPath(sourcePath: string, width: number, mime: string): st
   return dir ? `${dir}/${file}` : file;
 }
 
+/**
+ * The "same format" output (ADR-050) keeps the file's own name. Only a format
+ * browsers cannot show (HEIC, BMP, TIFF) changes, and then only its extension.
+ */
+export function samePath(sourcePath: string, mime: string): string {
+  const { dir, stem, ext } = splitPath(sourcePath);
+  const wanted = EXT_FOR_MIME[mime] ?? 'bin';
+  if (ext === wanted || (wanted === 'jpg' && ext === 'jpeg')) return sourcePath;
+  const file = `${stem}.${wanted}`;
+  return dir ? `${dir}/${file}` : file;
+}
+
 /** `fonts/plex.woff2` sliced to latin becomes `fonts/plex-latin.woff2`. */
 export function fontSlicePath(sourcePath: string, slice: string, ext: 'woff2' | 'woff' = 'woff2'): string {
   const { dir, stem } = splitPath(sourcePath);

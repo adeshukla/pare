@@ -120,10 +120,12 @@ const en = {
       : `${n} photos held the place they were taken. Those locations are not in the files you download.`,
   skippedNote: (n: number) => `${n} file${n === 1 ? ' was' : 's were'} left unchanged. The reason is on the row.`,
 
+  outputSame: 'Same format',
   outputResponsive: 'Responsive set',
   outputSingle: 'One size',
   outputTarget: 'Under a size',
   outputIcons: 'App icons',
+  hintSame: 'Each image comes back in its own format, at its own size, just smaller. One file per image, same name.',
   hintResponsive: 'Several widths, and markup that lets each screen download the one it needs.',
   hintSingle: 'One file per format at the size you set. For a thumbnail, an avatar, or an image you place yourself.',
   hintTarget: 'One file per format, each at or under a file size - for an upload form, an email or a chat.',

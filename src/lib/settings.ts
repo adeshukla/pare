@@ -33,10 +33,17 @@ export type ImageSettings = {
    */
   slice?: { index: number; count: number };
   /**
-   * 'responsive' makes every width on the ladder; 'single' makes one size,
-   * for "I just want this 800px wide" or a square thumbnail.
+   * 'same' (the default, ADR-050) gives each image back in its own format at
+   * its own size, just smaller: one file, same name. 'responsive' makes every
+   * width on the ladder; 'single' makes one size, for "I just want this
+   * 800px wide" or a square thumbnail.
    */
-  output: 'responsive' | 'single' | 'target' | 'icons';
+  output: 'same' | 'responsive' | 'single' | 'target' | 'icons';
+  /**
+   * For output 'same' (ADR-051): images wider than this are scaled down to it,
+   * keeping their shape. Null keeps every image at its own size. Never enlarges.
+   */
+  maxWidth: number | null;
   /** For output 'target': every file must come out at or under this many KB. */
   targetKb: number;
   /**
@@ -66,11 +73,16 @@ export const DEFAULTS: ImageSettings = {
   thumbhash: true,
   sizes: '(max-width: 768px) 100vw, 50vw',
   lazy: true,
-  output: 'responsive',
+  output: 'same',
+  maxWidth: 1920,
   targetKb: 100,
   targetSize: { width: null, height: null },
   single: { width: 1200, height: null, fit: 'contain' },
 };
+
+/** Which encoder the "same format" output (ADR-050) uses for a source type. */
+export const sameFormatOf = (mime: string): OutputFormat =>
+  mime === 'image/webp' ? 'webp' : mime === 'image/avif' ? 'avif' : 'fallback';
 
 export const FORMAT_LABEL: Record<OutputFormat, string> = {
   avif: 'AVIF',

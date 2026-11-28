@@ -100,10 +100,12 @@ const id: Strings = {
       : `${n} foto mencatat tempat foto diambil. Lokasi itu tidak ada di file yang Anda unduh.`,
   skippedNote: (n) => `${n} file dibiarkan tanpa perubahan. Alasannya ada di barisnya.`,
 
+  outputSame: 'Format sama',
   outputResponsive: 'Beberapa ukuran',
   outputSingle: 'Satu ukuran',
   outputTarget: 'Di bawah ukuran file',
   outputIcons: 'Ikon aplikasi',
+  hintSame: 'Setiap gambar kembali dalam format dan ukurannya sendiri, hanya lebih kecil. Satu file per gambar, nama yang sama.',
   hintResponsive: 'Beberapa lebar, dan HTML yang membuat setiap layar mengunduh yang dibutuhkannya saja.',
   hintSingle: 'Satu file per format pada ukuran yang Anda tentukan. Untuk thumbnail, avatar, atau gambar yang Anda tempatkan sendiri.',
   hintTarget: 'Satu file per format, masing-masing seukuran itu atau lebih kecil — untuk formulir unggah, email, atau chat.',

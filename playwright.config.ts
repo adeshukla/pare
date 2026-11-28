@@ -54,7 +54,13 @@ export default defineConfig({
    * support differs from Chrome's. Those are precisely the branches under test.
    */
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: /offline|production/ },
+    // PARE_BROWSER_CHANNEL=chrome runs this with installed Chrome, on a PC
+    // without the Playwright download (as the CLI already allows).
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], channel: process.env.PARE_BROWSER_CHANNEL },
+      testIgnore: /offline|production/,
+    },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /offline|production/ },
     { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /offline|production/ },
     // Against the built site with production's headers. The service worker

@@ -404,6 +404,35 @@
     transition: width 0.4s var(--ease-out-expo);
   }
 
+  /* ---------- A file at work (ADR-051) ---------------------------------- */
+  /* A beam sweeps the thumbnail while the file is worked on... */
+  .scan-beam {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 45%;
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--color-accent) 60%, transparent), transparent);
+    animation: scan 1.1s ease-in-out infinite;
+    pointer-events: none;
+  }
+  /* ...and when it is done, a bar shrinks from the old size to the new one. */
+  .size-bar {
+    display: block;
+    height: 4px;
+    margin-top: 6px;
+    max-width: 12rem;
+    border-radius: 999px;
+    background: var(--color-rule);
+    overflow: hidden;
+  }
+  .size-bar > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-saved);
+    animation: shrink-in 0.9s var(--ease-out-expo) 0.15s both;
+  }
+
   /* ---------- Drop zone -------------------------------------------------- */
   .drop-zone {
     position: relative;

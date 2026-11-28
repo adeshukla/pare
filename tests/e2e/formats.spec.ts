@@ -57,6 +57,8 @@ test('an iPhone HEIC and three kinds of BMP come out as web images', async ({ pa
   await page
     .locator('input[type=file]')
     .setInputFiles(['photo.heic', 'gradient-24.bmp', 'palette-8.bmp', 'alpha-32.bmp'].map((n) => `tests/fixtures/${n}`));
+  await page.getByText('More options', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Responsive set' }).check();
   await page.getByRole('button', { name: 'Optimize 4 files' }).click();
 
   const savings = page.getByLabel('Savings');
@@ -262,6 +264,7 @@ test('a quality preset moves all three sliders together', async ({ page }) => {
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/photo.jpg');
   await page.getByRole('radio', { name: 'Smallest' }).check();
+  await page.getByText('More options', { exact: true }).click();
   await expect(page.getByRole('slider', { name: 'AVIF quality' })).toHaveValue('38');
   await expect(page.getByRole('slider', { name: 'WebP quality' })).toHaveValue('62');
 

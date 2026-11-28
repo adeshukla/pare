@@ -45,7 +45,10 @@ export function FilesSavings({ report, children }: { report: Report; children: R
 
         <SavingBars before={report.bytesBefore} after={report.bytesServed} />
 
-        <p className="mt-4 max-w-prose text-sm text-muted">{t.savingsExplain(bytes(report.bytesEmitted))}</p>
+        {/* Only when there are extra files to explain: one file per image (ADR-050) needs no footnote. */}
+        {report.bytesEmitted > report.bytesServed && (
+          <p className="mt-4 max-w-prose text-sm text-muted">{t.savingsExplain(bytes(report.bytesEmitted))}</p>
+        )}
         {report.bytesCompressed < report.bytesServed && (
           <p className="mt-2 max-w-prose text-sm text-muted">{t.compressedNote(bytes(report.bytesCompressed))}</p>
         )}

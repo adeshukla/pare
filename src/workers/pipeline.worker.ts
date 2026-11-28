@@ -7,7 +7,7 @@ import { formatSsim, lowestQuality, ssim } from '../lib/ssim';
 import { minifyJson, minifyXml } from '../lib/data-minify';
 import { gifInfo, gifToAnimatedWebp } from '../lib/animated-webp';
 import { buildIco, iconManifest, ICON_SIZES, MASKABLE_FILL } from '../lib/icons';
-import { compressedPath, fontSlicePath, splitPath, variantPath } from '../lib/naming';
+import { compressedPath, fontSlicePath, samePath, splitPath, variantPath } from '../lib/naming';
 import {
   coveredCodepoints,
   decodeWoff,
@@ -18,7 +18,7 @@ import {
 } from '../lib/sfnt';
 import { auditWithDomParser, type Graph } from '../lib/graph';
 import { formatUnicodeRange, partition } from '../lib/unicode-ranges';
-import type { FontSettings, ImageSettings, OutputFormat, TextSettings } from '../lib/settings';
+import { sameFormatOf, type FontSettings, type ImageSettings, type OutputFormat, type TextSettings } from '../lib/settings';
 import type { Asset } from '../lib/types';
 import type {
   FontOutcome,
@@ -130,6 +130,76 @@ async function similarity(reference: ImageData, bytes: Uint8Array, mime: string)
     return ssim(reference, back);
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Match a score (ADR-049): per lossy format, the lowest quality that keeps the
+ * score, searched on a sample no wider than the slider preview so the search
+ * costs a few small encodes rather than several full-size ones. The files made
+ * afterwards are each measured themselves; the sample only chooses. Without a
+ * score asked for, the sliders' qualities come back unchanged.
+ */
+async function chooseQualities(
+  source: ImageData,
+  largestWidth: number,
+  formats: readonly OutputFormat[],
+  mimeOf: (format: OutputFormat) => string,
+  settings: ImageSettings,
+  warnings: string[],
+  onProgress: Progress,
+): Promise<{ quality: Record<OutputFormat, number>; chosen: Set<OutputFormat> }> {
+  const quality = { ...settings.quality };
+  const chosen = new Set<OutputFormat>();
+  const floor = settings.fidelity;
+  if (floor == null) return { quality, chosen };
+  const sampleWidth = Math.min(PREVIEW_WIDTH, largestWidth);
+  let sample: ImageData;
+  try {
+    sample =
+      sampleWidth === source.width
+        ? source
+        : await resize(source, sampleWidth, scaledHeight(source.width, source.height, sampleWidth));
+  } catch {
+    warnings.push('Could not prepare a sample to choose the quality on, so the quality sliders were used.');
+    return { quality, chosen };
+  }
+  for (const format of formats) {
+    const outMime = mimeOf(format);
+    // PNG has no quality dial to choose.
+    if (outMime === 'image/png') continue;
+    onProgress(0.02, 'Choosing the ' + formatLabel(format) + ' quality');
+    try {
+      const found = await lowestQuality(
+        async (q) => (await similarity(sample, await encodeOne(sample, format, outMime, q), outMime)) ?? 0,
+        floor,
+      );
+      quality[format] = found.quality;
+      chosen.add(format);
+    } catch {
+      warnings.push('Could not choose a quality for the ' + formatLabel(format) + ' version, so its slider setting was used.');
+    }
+  }
+  return { quality, chosen };
+}
+
+/** Law 5: a score that was asked for and not met is said out loud. */
+function warnShortfalls(
+  variants: Variant[],
+  chosen: Set<OutputFormat>,
+  floor: number,
+  quality: Record<OutputFormat, number>,
+  warnings: string[],
+) {
+  for (const format of chosen) {
+    const short = variants.filter((v) => v.format === format && v.ssim !== undefined && v.ssim < floor);
+    if (short.length === 0) continue;
+    const lowest = Math.min(...short.map((v) => v.ssim!));
+    warnings.push(
+      `The ${formatLabel(format)} at ${short.map((v) => v.width + 'px').join(', ')} scored ` +
+        `${formatSsim(lowest)}${short.length > 1 ? ' at lowest' : ''}, under the ${formatSsim(floor)} asked for, ` +
+        `at quality ${quality[format]}. Set that format's quality by hand if this image matters.`,
+    );
   }
 }
 
@@ -1002,6 +1072,67 @@ const api = {
       return { ...base, variants };
     }
 
+    // Same format, same size (ADR-050): one file per image, in the format it
+    // came in wherever every browser can show that, under its own name.
+    if (settings.output === 'same') {
+      if (settings.slice && settings.slice.index > 0) return { ...base, empty: true };
+      const format = sameFormatOf(mime);
+      const outMime = format === 'fallback' ? fallbackMime(mime, source) : mime;
+      // Max width (ADR-051): scale down, keeping the shape; never enlarge.
+      const max = settings.maxWidth;
+      if (max && source.width > max) {
+        onProgress(0.2, 'Resizing');
+        try {
+          const original = { width: source.width, height: source.height };
+          source = await resize(source, max, scaledHeight(source.width, source.height, max));
+          base.scaledFrom = original;
+          base.naturalWidth = source.width;
+          base.naturalHeight = source.height;
+        } catch {
+          base.warnings.push(`Could not scale this image down to ${max}px, so it was kept at its own size.`);
+        }
+      }
+      const { quality, chosen } = await chooseQualities(source, source.width, [format], () => outMime, settings, base.warnings, onProgress);
+      onProgress(0.5, 'Compressing');
+      let encoded: Uint8Array;
+      try {
+        encoded = await encodeOne(source, format, outMime, quality[format]);
+      } catch {
+        return { ...base, skipped: 'Could not compress this file. It was copied unchanged.' };
+      }
+      const variant: Variant = {
+        format,
+        mime: outMime,
+        width: source.width,
+        height: source.height,
+        path: samePath(path, outMime),
+        bytes: encoded,
+        ssim: await similarity(source, encoded, outMime),
+        quality: chosen.has(format) ? quality[format] : undefined,
+      };
+      if (settings.fidelity != null) warnShortfalls([variant], chosen, settings.fidelity, quality, base.warnings);
+      // Law 5: a "compressed" file bigger than the original is not a saving. The
+      // original is kept, with camera metadata removed if asked.
+      // A scaled-down picture is a different picture: never swap the original back in.
+      if (!base.scaledFrom && outMime === mime && encoded.byteLength >= bytes.byteLength) {
+        const stripped = settings.stripMetadata ? stripMetadata(bytes, mime) : { bytes, removed: 0 };
+        Object.assign(variant, { bytes: stripped.bytes, ssim: undefined, quality: undefined });
+        base.metadataRemoved = stripped.removed;
+        base.warnings.push(
+          'Already about as small as it gets: compressing again made it bigger, so the original was kept' +
+            (stripped.removed > 0 ? ' with its camera metadata removed.' : '.'),
+        );
+      } else if (outMime !== mime) {
+        base.warnings.push(
+          mime === 'image/gif'
+            ? 'Saved as PNG: Pare cannot write GIF, and PNG keeps every pixel of this still image.'
+            : `Saved as ${outMime === 'image/png' ? 'PNG' : 'JPEG'}: not every browser can show the original format.`,
+        );
+      }
+      onProgress(1, 'Done');
+      return { ...base, variants: [variant] };
+    }
+
     // One size instead of a ladder: scale (and for "cover", crop) once, then
     // the ladder below runs with exactly that width.
     if (settings.output === 'single') {
@@ -1034,45 +1165,8 @@ const api = {
     const fbMime = fallbackMime(mime, source);
     const mimeOf = (format: OutputFormat) => (format === 'fallback' ? fbMime : 'image/' + format);
 
-    // Match a score (ADR-049): per lossy format, the lowest quality that keeps
-    // the score, searched on a sample no wider than the slider preview so the
-    // search costs a few small encodes rather than several full-size ones.
-    // Every file made below is then measured itself; the sample only chooses.
-    const quality = { ...settings.quality };
-    const chosen = new Set<OutputFormat>();
+    const { quality, chosen } = await chooseQualities(source, Math.max(...widths), formats, mimeOf, settings, base.warnings, onProgress);
     const floor = settings.fidelity;
-    if (floor != null) {
-      const top = Math.max(...widths);
-      const sampleWidth = Math.min(PREVIEW_WIDTH, top);
-      let sample: ImageData | undefined;
-      try {
-        sample =
-          sampleWidth === source.width
-            ? source
-            : await resize(source, sampleWidth, scaledHeight(source.width, source.height, sampleWidth));
-      } catch {
-        base.warnings.push('Could not prepare a sample to choose the quality on, so the quality sliders were used.');
-      }
-      for (const format of formats) {
-        const outMime = mimeOf(format);
-        // PNG has no quality dial to choose.
-        if (!sample || outMime === 'image/png') continue;
-        onProgress(0.02, 'Choosing the ' + formatLabel(format) + ' quality');
-        try {
-          const probe = sample;
-          const found = await lowestQuality(
-            async (q) => (await similarity(probe, await encodeOne(probe, format, outMime, q), outMime)) ?? 0,
-            floor,
-          );
-          quality[format] = found.quality;
-          chosen.add(format);
-        } catch {
-          base.warnings.push(
-            'Could not choose a quality for the ' + formatLabel(format) + ' version, so its slider setting was used.',
-          );
-        }
-      }
-    }
 
     const total = widths.length * formats.length;
     const variants: Variant[] = [];
@@ -1121,19 +1215,7 @@ const api = {
       return { ...base, skipped: 'Nothing could be encoded from this file. It was copied unchanged.' };
     }
 
-    // Law 5: a score that was asked for and not met is said out loud.
-    if (floor != null) {
-      for (const format of chosen) {
-        const short = variants.filter((v) => v.format === format && v.ssim !== undefined && v.ssim < floor);
-        if (short.length === 0) continue;
-        const lowest = Math.min(...short.map((v) => v.ssim!));
-        base.warnings.push(
-          `The ${formatLabel(format)} at ${short.map((v) => v.width + 'px').join(', ')} scored ` +
-            `${formatSsim(lowest)}${short.length > 1 ? ' at lowest' : ''}, under the ${formatSsim(floor)} asked for, ` +
-            `at quality ${quality[format]}. Set that format's quality by hand if this image matters.`,
-        );
-      }
-    }
+    if (floor != null) warnShortfalls(variants, chosen, floor, quality, base.warnings);
 
     // Law 5: an "optimized" file that is bigger than the original is not a saving.
     // Keep the original bytes instead, metadata-stripped, and say so out loud.

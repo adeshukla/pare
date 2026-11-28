@@ -4,6 +4,7 @@ import {
   FORMAT_LABEL,
   JS_LEVELS,
   TARGETS,
+  sameFormatOf,
   type JsLevel,
   type FontSettings,
   type ImageSettings,
@@ -29,6 +30,13 @@ import { Icon, Segmented, type IconName } from './Visuals';
  */
 
 const FORMATS: OutputFormat[] = ['avif', 'webp', 'fallback'];
+
+/** In "same format" mode (ADR-050) a slider sets the quality for files that arrive in that format. */
+const SAME_LABEL: Record<OutputFormat, string> = {
+  avif: 'AVIF files',
+  webp: 'WebP files',
+  fallback: 'JPEG files',
+};
 
 const FORMAT_HINT: Record<OutputFormat, string> = {
   avif: 'Smallest. Read by every current browser.',
@@ -59,6 +67,9 @@ const PRESET_LABEL: Record<QualityPreset, string> = {
 /** Similarity floors offered in "Match a score" mode (ADR-049). SSIM, 1 = identical. */
 const FIDELITY_FLOORS = [0.96, 0.98, 0.99] as const;
 const FIDELITY_DEFAULT = 0.98;
+
+/** Max width choices for the same-format output (ADR-051); null keeps each image's own size. */
+const MAX_WIDTHS = [null, 2560, 1920, 1280, 800] as const;
 
 function presetOf(quality: Record<OutputFormat, number>): QualityPreset {
   for (const [name, q] of Object.entries(QUALITY_PRESETS)) {
@@ -239,10 +250,9 @@ function ImageControls({
   const canMatch = settings.output !== 'target' && settings.output !== 'icons';
   const matching = canMatch && settings.fidelity != null;
   const preset: QualityPreset = matching ? 'match' : presetOf(settings.quality);
+  const same = settings.output === 'same';
 
-  return (
-    <div className="grid gap-x-8 gap-y-2 p-5 @2xl:grid-cols-2">
-      <div>
+  const quality = (
         <div className="mb-3">
           <p className="eyebrow mb-2">Quality</p>
           <Segmented
@@ -282,7 +292,16 @@ function ImageControls({
             </div>
           )}
         </div>
-        <p className="eyebrow mb-1">Formats</p>
+  );
+  const formats = (
+    <div>
+        <p className="eyebrow mb-1">{same ? 'Quality by format' : 'Formats'}</p>
+        {same && (
+          <p className="mb-2 text-xs text-muted">
+            Every image stays in its own format. PNG and GIF are compressed without losing a pixel,
+            so they have no slider.
+          </p>
+        )}
         {settings.output === 'icons' && (
           <p className="mb-2 text-xs text-muted">
             Icons are always PNG (and one .ico), which every browser and phone reads, so these
@@ -291,13 +310,17 @@ function ImageControls({
         )}
         {FORMATS.map((format) => (
           <div key={format} className="border-b border-rule pb-3 last:border-0">
-            <Toggle
-              label={FORMAT_LABEL[format]}
-              name={FORMAT_LABEL[format]}
-              hint={FORMAT_HINT[format]}
-              checked={settings.formats[format]}
-              onChange={(on) => patch({ formats: { ...settings.formats, [format]: on } })}
-            />
+            {same ? (
+              <p className="pt-3 pb-1 text-sm font-medium">{SAME_LABEL[format]}</p>
+            ) : (
+              <Toggle
+                label={FORMAT_LABEL[format]}
+                name={FORMAT_LABEL[format]}
+                hint={FORMAT_HINT[format]}
+                checked={settings.formats[format]}
+                onChange={(on) => patch({ formats: { ...settings.formats, [format]: on } })}
+              />
+            )}
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
               <span className="tnum w-8 text-xs font-semibold text-muted">{settings.quality[format]}</span>
               <input
@@ -305,7 +328,7 @@ function ImageControls({
                 min={1}
                 max={100}
                 value={settings.quality[format]}
-                disabled={!settings.formats[format] || matching}
+                disabled={(!same && !settings.formats[format]) || matching}
                 aria-label={FORMAT_LABEL[format] + ' quality'}
                 onChange={(e) =>
                   patch({ quality: { ...settings.quality, [format]: Number(e.target.value) } })
@@ -314,7 +337,10 @@ function ImageControls({
                 style={{ ['--fill' as string]: settings.quality[format] }}
               />
             </div>
-            {sample && settings.formats[format] && settings.output !== 'target' && !matching && (
+            {sample &&
+              (same ? sameFormatOf(sample.mime) === format : settings.formats[format]) &&
+              settings.output !== 'target' &&
+              !matching && (
               <div className="mt-1.5 pl-11">
                 <SizePreview
                   sample={sample}
@@ -326,8 +352,9 @@ function ImageControls({
             )}
           </div>
         ))}
-      </div>
-
+    </div>
+  );
+  const sizes = (
       <div className="grid content-start gap-3">
         <p className="eyebrow">Sizes and markup</p>
         <div>
@@ -337,6 +364,7 @@ function ImageControls({
             value={settings.output}
             onChange={(output: ImageSettings['output']) => patch({ output })}
             options={[
+              { value: 'same', label: t.outputSame },
               { value: 'responsive', label: t.outputResponsive },
               { value: 'single', label: t.outputSingle },
               { value: 'target', label: t.outputTarget },
@@ -344,7 +372,9 @@ function ImageControls({
             ]}
           />
           <span className="mt-1.5 block text-xs text-muted">
-            {settings.output === 'responsive'
+            {same
+              ? t.hintSame
+              : settings.output === 'responsive'
               ? t.hintResponsive
               : settings.output === 'single'
                 ? t.hintSingle
@@ -354,7 +384,7 @@ function ImageControls({
           </span>
         </div>
 
-        {settings.output === 'icons' ? null : settings.output === 'target' ? (
+        {settings.output === 'icons' || same ? null : settings.output === 'target' ? (
           <div className="rise grid gap-3">
             <div>
               <span className="text-sm font-medium">{t.everyFileUnder}</span>
@@ -531,6 +561,8 @@ function ImageControls({
             checked={settings.stripMetadata}
             onChange={(on) => patch({ stripMetadata: on })}
           />
+          {!same && (
+            <>
           <Toggle
             label="Generate blurred placeholders"
             checked={settings.thumbhash}
@@ -546,8 +578,51 @@ function ImageControls({
             checked={settings.lazy}
             onChange={(on) => patch({ lazy: on })}
           />
+            </>
+          )}
         </div>
       </div>
+  );
+
+  // Same format (ADR-051): the two choices most people need, the rest folded away.
+  if (same) {
+    return (
+      <div className="grid gap-4 p-5">
+        {quality}
+        <div>
+          <p className="eyebrow mb-2">Max width</p>
+          <Segmented
+            name="max-width"
+            label="Max width"
+            value={String(settings.maxWidth ?? 'original')}
+            onChange={(v: string) => patch({ maxWidth: v === 'original' ? null : Number(v) })}
+            options={MAX_WIDTHS.map((w) => ({
+              value: w === null ? 'original' : String(w),
+              label: w === null ? 'Original' : String(w),
+            }))}
+          />
+          <p className="mt-1.5 text-xs text-muted">
+            Wider images are scaled down to this, keeping their shape. Nothing is ever enlarged.
+          </p>
+        </div>
+        <details className="more border-t border-rule pt-3">
+          <summary className="cursor-pointer text-sm font-semibold">More options</summary>
+          <div className="grid gap-x-8 gap-y-2 pt-3 @2xl:grid-cols-2">
+            {formats}
+            {sizes}
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-x-8 gap-y-2 p-5 @2xl:grid-cols-2">
+      <div>
+        {quality}
+        {formats}
+      </div>
+      {sizes}
     </div>
   );
 }

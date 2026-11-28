@@ -6,7 +6,7 @@ Pare is made by Adesh Shukla ([devstash.me](https://devstash.me), case study: [d
 
 ## What it does
 
-- Images: compress and convert to AVIF, WebP and an optimized original at several widths, strip metadata, and generate the `<picture>` tag with `srcset`, `sizes`, `width` and `height`. Reads JPEG, PNG, WebP, AVIF, GIF, HEIC (iPhone photos) and BMP.
+- Images: by default each image comes back in its own format, at its own size and under its own name, just smaller (MozJPEG for JPEG, libwebp, libavif, lossless OxiPNG for PNG), with camera metadata and location removed. Every file shows a measured similarity score (SSIM against the original, 1 = identical), and a "Match a score" setting picks the lowest quality that keeps a chosen score. One click away: AVIF, WebP and an optimized original at several widths with the `<picture>` tag (`srcset`, `sizes`, `width`, `height`), a single size, a size limit such as under 100 KB, or a favicon set. Reads JPEG, PNG, WebP, AVIF, GIF, HEIC (iPhone photos), BMP and TIFF.
 - Fonts: split by writing system, or subset to the characters a page uses; outputs WOFF2 and the `@font-face` rules with `unicode-range`.
 - Code: minify CSS, JavaScript, HTML and SVG, configured to rewrite and never remove — nothing that worked can stop working.
 - Whole sites: drop a folder; every file is optimized in place, and every page is rendered before and after. The download is offered only if nothing moved.

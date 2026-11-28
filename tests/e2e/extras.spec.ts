@@ -32,7 +32,7 @@ test('the bug-report details name no file', async ({ page, context, browserName 
   await page.getByRole('button', { name: 'Copy details for a bug report' }).click();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain('Files: 1 — 1 × image (image/jpeg)');
-  expect(text).toContain('"output":"responsive"');
+  expect(text).toContain('"output":"same"');
   expect(text).not.toContain('sample-photo');
 });
 
@@ -60,7 +60,7 @@ test('a TIFF comes out as a JPEG every browser reads, and a second page is menti
   await expect(page.getByLabel('Savings')).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText('This TIFF holds 2 pages; only the first was converted.')).toBeVisible();
   await page.getByRole('button', { name: 'gradient.tif', exact: true }).click();
-  await expect(page.locator('pre').first()).toContainText('gradient-96.jpg');
+  await expect(page.locator('pre').first()).toContainText('src="gradient.jpg"');
 });
 
 test('an animated GIF becomes an animated WebP, with the GIF as fallback', async ({ page, browserName }) => {

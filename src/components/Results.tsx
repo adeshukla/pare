@@ -7,7 +7,7 @@ import { locationRemoved, measure, type Row } from '../lib/optimize';
 import { Compare } from './Compare';
 import { FORMAT_LABEL } from '../lib/settings';
 import { formatSsim } from '../lib/ssim';
-import { FileThumb, Icon } from './Visuals';
+import { FileThumb, Icon, Ticker } from './Visuals';
 
 /**
  * The report. Law 5 shapes every number on this screen:
@@ -195,7 +195,10 @@ function FileRow({ row, index }: { row: Row; index: number }) {
       >
         <td className="py-3 pr-3 pl-3">
           <div className="flex min-w-0 items-center gap-3">
-            <FileThumb asset={row.asset} />
+            <span className="relative flex-none overflow-hidden rounded-[10px]">
+              <FileThumb asset={row.asset} />
+              {row.state === 'running' && <i aria-hidden="true" className="scan-beam" />}
+            </span>
             <div className="min-w-0">
               {row.snippet ? (
                 <button
@@ -217,7 +220,12 @@ function FileRow({ row, index }: { row: Row; index: number }) {
               ) : (
                 <span className="block font-mono text-[13px] font-medium break-all">{row.asset.path}</span>
               )}
-              <span className="mt-0.5 block truncate text-xs text-muted">{status}</span>
+              <span className="mt-0.5 block text-xs text-muted">{status}</span>
+              {row.state === 'done' && after !== undefined && cut > 0 && (
+                <span className="size-bar" aria-hidden="true">
+                  <i style={{ width: `${Math.max(2, (after / before) * 100)}%` }} />
+                </span>
+              )}
               {locationRemoved(row) && (
                 <span className="chip mt-1.5 text-[11px]" title={t.locationTitle}>
                   <Icon name="shield" size={12} className="text-saved" />
@@ -230,7 +238,16 @@ function FileRow({ row, index }: { row: Row; index: number }) {
         </td>
         <td className="tnum hidden py-3 pr-3 text-right text-muted sm:table-cell">{bytes(before)}</td>
         <td className="tnum py-3 pr-3 text-right font-medium">
-          {row.state === 'done' ? (after === undefined ? '—' : bytes(after)) : ''}
+          {row.state === 'done' ? (
+            after === undefined ? (
+              '—'
+            ) : (
+              // Counts down from the old size to the new one; the final figure is what screen readers get.
+              <Ticker from={before} to={after} format={bytes} />
+            )
+          ) : (
+            ''
+          )}
         </td>
         <td className="py-3 pr-3 text-right">
           {row.state === 'running' && (

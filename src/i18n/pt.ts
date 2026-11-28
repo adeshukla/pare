@@ -106,10 +106,12 @@ const pt: Strings = {
       : `${n} fotos guardavam o lugar onde foram tiradas. Essas localizações não estão nos arquivos que você baixa.`,
   skippedNote: (n) => `${n} ${n === 1 ? 'arquivo ficou' : 'arquivos ficaram'} sem mudança. O motivo está na linha.`,
 
+  outputSame: 'Mesmo formato',
   outputResponsive: 'Vários tamanhos',
   outputSingle: 'Um tamanho',
   outputTarget: 'Abaixo de um peso',
   outputIcons: 'Ícones de app',
+  hintSame: 'Cada imagem volta no próprio formato e tamanho, só que mais leve. Um arquivo por imagem, com o mesmo nome.',
   hintResponsive: 'Várias larguras, e o HTML que deixa cada tela baixar só a que precisa.',
   hintSingle: 'Um arquivo por formato no tamanho que você definir. Para uma miniatura, um avatar ou uma imagem que você posiciona.',
   hintTarget: 'Um arquivo por formato, cada um com esse peso ou menos — para um formulário, um e-mail ou um chat.',

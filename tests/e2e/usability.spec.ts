@@ -60,6 +60,8 @@ test('a pasted image is taken, unless the paste goes into a text field', async (
 test('settings survive a reload', async ({ page }) => {
   await open(page);
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/photo.jpg');
+  await page.getByText('More options', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Responsive set' }).check();
   await page.getByRole('checkbox', { name: 'WebP', exact: true }).uncheck();
 
   await page.reload();
@@ -78,6 +80,8 @@ test('start over clears the list and brings the full drop area back', async ({ p
 test('an optimized photo can be compared with its original', async ({ page }) => {
   await open(page);
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/photo.jpg');
+  await page.getByText('More options', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Responsive set' }).check();
   await page.getByRole('button', { name: 'Optimize 1 file' }).click();
   await expect(page.getByLabel('Savings')).toBeVisible();
   await page.getByRole('button', { name: 'photo.jpg', exact: true }).click();

@@ -10,6 +10,7 @@ test('fits a photo under 20 KB and saves that one file', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/photo.jpg'); // 176 KB
+  await page.getByText('More options', { exact: true }).click();
   await page.getByRole('radio', { name: 'Under a size' }).check();
   await page.getByRole('button', { name: '20 KB', exact: true }).click();
   await expect(page.getByRole('button', { name: '20 KB', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -34,6 +35,7 @@ test('an opaque PNG over the limit comes out as a JPEG, and says so', async ({ p
   test.setTimeout(150_000);
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/flat.png'); // 4.9 KB, opaque
+  await page.getByText('More options', { exact: true }).click();
   await page.getByRole('radio', { name: 'Under a size' }).check();
   const custom = page.getByRole('spinbutton', { name: 'Or any size, in KB' });
   await custom.fill('2');
@@ -61,7 +63,9 @@ test('a task page has its own words and starts from its own settings', async ({ 
   // Its choices are its own: the main page still starts from the defaults.
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/photo.jpg');
-  await expect(page.getByRole('radio', { name: 'Responsive set' })).toBeChecked();
+  // The short same-format panel (ADR-051): Max width shows, the output picker is folded away.
+  await expect(page.getByRole('radio', { name: '1920', exact: true })).toBeChecked();
+  await expect(page.getByText('More options', { exact: true })).toBeVisible();
 
   // And every task page links to the others.
   await expect(page.getByRole('navigation', { name: 'Tools' }).getByRole('link')).toHaveCount(6);
@@ -143,6 +147,6 @@ test('a HEIC-only drop converts to JPEG without changing the saved settings', as
   await page.locator('input[type=file]').setInputFiles('tests/fixtures/photo.heic');
   await expect(page.getByText(/These are HEIC photos/)).toBeVisible();
   await expect(page.getByRole('radio', { name: 'One size' })).toBeChecked();
-  const saved = await page.evaluate(() => localStorage.getItem('pare:settings'));
-  expect(saved === null || JSON.parse(saved).image.output === 'responsive').toBe(true);
+  const saved = await page.evaluate(() => localStorage.getItem('pare:settings:v2'));
+  expect(saved === null || JSON.parse(saved).image.output === 'same').toBe(true);
 });
