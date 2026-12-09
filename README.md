@@ -7,8 +7,7 @@ then hands you the optimized files plus the HTML to paste in.
 
 Everything runs locally in your browser. Your files never leave your computer.
 
-→ **[pare.devstash.me](https://pare.devstash.me)** *(not deployed yet — see
-[`docs/STATUS.md`](docs/STATUS.md))*
+→ **[pare.devstash.me](https://pare.devstash.me)**
 
 ---
 

@@ -15,9 +15,7 @@ page on that date unless the row says otherwise; re-read them before submitting.
    entries yourself, from the facts in LAUNCH-POST.md.
 4. **Not every listing passes link value.** Where a site says nofollow, the table
    says so. Such a listing can still bring visitors.
-5. **Two fixes on GitHub first**, because reviewers open the repo: the README still
-   says "not deployed yet", and the repo's website field is empty.
-   [TODO: OK to fix both?]
+5. **GitHub, fixed 2026-12-09:** the README no longer says "not deployed yet" (on `dev` until it is merged and pushed), and the repo's website field is set to pare.devstash.me.
 
 ## Submit first
 
@@ -76,7 +74,7 @@ treats links made to influence ranking as spam.
 
 ## Suggested order
 
-1. GitHub fixes, then AlternativeTo, SaaSHub, DevHunt (free) and FMHY.
+1. AlternativeTo, SaaSHub, DevHunt (free) and FMHY.
 2. Web Tools Weekly.
 3. TabNews, with a proper technical post.
 4. Uneed's free queue in January.
